@@ -20,14 +20,14 @@ jobs:
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.2/IPHONEOS_DEPLOYMENT_TARGET = 16.0/' APP.xcodeproj/project.pbxproj
           sed -i '' '/-weak_framework/d; /^\t\t\t\t\tActivityKit,$/d' APP.xcodeproj/project.pbxproj
           echo "=== A deployment16 dry-run ==="
-          timeout 180 xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddA -dry-run build > /tmp/a.log 2>&1; echo "A exit:$?"
+          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddA -dry-run build > /tmp/a.log 2>&1; echo "A exit:$?"
           grep -m3 -E 'INTERNAL ERROR|error:' /tmp/a.log
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.0/IPHONEOS_DEPLOYMENT_TARGET = 17.0/g' APP.xcodeproj/project.pbxproj
           echo "=== B deployment17 dry-run ==="
-          timeout 180 xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddB -dry-run build > /tmp/b.log 2>&1; echo "B exit:$?"
+          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddB -dry-run build > /tmp/b.log 2>&1; echo "B exit:$?"
           grep -m3 -E 'INTERNAL ERROR|error:' /tmp/b.log
           git checkout -- .
           echo "=== C clean dry-run ==="
-          timeout 180 xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddC -dry-run build > /tmp/c.log 2>&1; echo "C exit:$?"
+          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddC -dry-run build > /tmp/c.log 2>&1; echo "C exit:$?"
           grep -m3 -E 'INTERNAL ERROR|error:' /tmp/c.log
           echo DIAGNOSE2-DONE
