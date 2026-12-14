@@ -1,0 +1,31 @@
+name: Build iOS16 IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply iOS16 compat patch
+        run: |
+          curl -fsSL "https://muse.ai/files/1421357661050944/1701447811693084/eas8zovmg8b72e0728firwi9/ios16.patch" -o /tmp/ios16.patch
+          git apply --whitespace=nowarn /tmp/ios16.patch
+          grep -m2 IPHONEOS_DEPLOYMENT_TARGET APP.xcodeproj/project.pbxproj
+      - name: Compile
+        run: make
+      - name: Verify IPA
+        run: |
+          ls -lh APP.ipa
+          unzip -p APP.ipa 'Payload/*.app/Info.plist' > /tmp/info.plist
+          plutil -extract MinimumOSVersion raw /tmp/info.plist || true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios16-${{ github.run_number }}"
+          gh release create "$TAG" APP.ipa --title "APP iOS16 build ${{ github.run_number }}" --notes "iOS 16.0 compat build (ActivityKit weak-linked, Live Activity disabled below iOS 16.2)"
