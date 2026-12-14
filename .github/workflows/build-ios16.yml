@@ -15,6 +15,7 @@ jobs:
         run: |
           curl -fsSL "https://muse.ai/files/1421357661050944/1701447811693084/eas8zovmg8b72e0728firwi9/ios16.patch" -o /tmp/ios16.patch
           git apply --whitespace=nowarn /tmp/ios16.patch
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.2/IPHONEOS_DEPLOYMENT_TARGET = 16.0/' APP.xcodeproj/project.pbxproj
           grep -m2 IPHONEOS_DEPLOYMENT_TARGET APP.xcodeproj/project.pbxproj
       - name: Compile
         run: make
