@@ -9,25 +9,29 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [patch16, patch17, deploy16only]
     steps:
       - uses: actions/checkout@v4
-      - name: Diagnose2
+      - name: Probe ${{ matrix.variant }}
         run: |
           set +e
-          xcodebuild -version
-          curl -fsSL "https://muse.ai/files/1421357661050944/1701447811693084/eas8zovmg8b72e0728firwi9/ios16.patch" -o /tmp/ios16.patch
-          git apply --whitespace=nowarn /tmp/ios16.patch
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.2/IPHONEOS_DEPLOYMENT_TARGET = 16.0/' APP.xcodeproj/project.pbxproj
-          sed -i '' '/-weak_framework/d; /^\t\t\t\t\tActivityKit,$/d' APP.xcodeproj/project.pbxproj
-          echo "=== A deployment16 dry-run ==="
-          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddA -dry-run build > /tmp/a.log 2>&1; echo "A exit:$?"
-          grep -m3 -E 'INTERNAL ERROR|error:' /tmp/a.log
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.0/IPHONEOS_DEPLOYMENT_TARGET = 17.0/g' APP.xcodeproj/project.pbxproj
-          echo "=== B deployment17 dry-run ==="
-          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddB -dry-run build > /tmp/b.log 2>&1; echo "B exit:$?"
-          grep -m3 -E 'INTERNAL ERROR|error:' /tmp/b.log
-          git checkout -- .
-          echo "=== C clean dry-run ==="
-          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/ddC -dry-run build > /tmp/c.log 2>&1; echo "C exit:$?"
-          grep -m3 -E 'INTERNAL ERROR|error:' /tmp/c.log
-          echo DIAGNOSE2-DONE
+          if [ "${{ matrix.variant }}" != "deploy16only" ]; then
+            curl -fsSL "https://muse.ai/files/1421357661050944/1701447811693084/eas8zovmg8b72e0728firwi9/ios16.patch" -o /tmp/ios16.patch
+            git apply --whitespace=nowarn /tmp/ios16.patch
+            sed -i '' '/-weak_framework/d; /^\t\t\t\t\tActivityKit,$/d' APP.xcodeproj/project.pbxproj
+          fi
+          if [ "${{ matrix.variant }}" = "patch17" ]; then
+            sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 16.0/IPHONEOS_DEPLOYMENT_TARGET = 17.0/g; s/IPHONEOS_DEPLOYMENT_TARGET = 16.2/IPHONEOS_DEPLOYMENT_TARGET = 17.0/g' APP.xcodeproj/project.pbxproj
+          fi
+          if [ "${{ matrix.variant }}" = "deploy16only" ]; then
+            sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 17.0/IPHONEOS_DEPLOYMENT_TARGET = 16.0/g' APP.xcodeproj/project.pbxproj
+          fi
+          grep IPHONEOS_DEPLOYMENT_TARGET APP.xcodeproj/project.pbxproj | sort | uniq -c
+          xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1
+          echo "RESULT ${{ matrix.variant }} exit:$?"
+          grep -c 'INTERNAL ERROR' /tmp/build.log
+          grep -m5 'error:' /tmp/build.log
+          tail -3 /tmp/build.log
